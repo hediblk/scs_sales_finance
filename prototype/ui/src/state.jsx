@@ -1,33 +1,22 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { createResource } from "./data/resource.js";
 import { api } from "./data/api.js";
 import { lower, plural } from "./lib/format.js";
 
 const Ctx = createContext(null);
 export const useApp = () => useContext(Ctx);
 
-// Small cached loader for read-only endpoints (overview, gap, insights, data-prep).
+// The key includes all arguments that determine the response. Reading a new
+// snapshot during render avoids showing the old table under the new heading.
 const cache = new Map();
-export function useResource(key, loader, deps = []) {
-  const [state, setState] = useState(() => (cache.has(key) ? { data: cache.get(key), error: null } : { data: null, error: null }));
-  const [tick, setTick] = useState(0);
-  const lastKey = useRef(key);
+export function useResource(key, loader, enabled = true) {
+  if (!cache.has(key)) cache.set(key, createResource());
+  const resource = cache.get(key);
+  const state = useSyncExternalStore(resource.subscribe, resource.snapshot);
   useEffect(() => {
-    const keyChanged = lastKey.current !== key;
-    lastKey.current = key;
-    if (cache.has(key) && tick === 0) {
-      if (keyChanged) setState({ data: cache.get(key), error: null });
-      return;
-    }
-    if (keyChanged) setState({ data: null, error: null });
-    let live = true;
-    loader()
-      .then((data) => { cache.set(key, data); if (live) setState({ data, error: null }); })
-      .catch((error) => live && setState((s) => ({ data: s.data, error })));
-    return () => { live = false; };
-  }, [key, tick, ...deps]); // eslint-disable-line react-hooks/exhaustive-deps
-  const reload = useCallback(() => setTick((t) => t + 1), []);
-  const set = useCallback((data) => { cache.set(key, data); setState({ data, error: null }); }, [key]);
-  return { ...state, reload, set };
+    if (enabled) resource.load(loader);
+  }, [resource, enabled]); // eslint-disable-line react-hooks/exhaustive-deps
+  return { ...state, reload: () => resource.load(loader, true) };
 }
 
 // "open" = detection only (C3), "auto_held" = C1 quota hold running, "notified" = C2 task open.
@@ -69,15 +58,18 @@ export function AppProvider({ pages, children }) {
   // First load. `retry` runs it again after a failure (no placeholder data, ever).
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
+    let live = true;
     setError(null);
     Promise.all([api.meta(), api.conditions(), api.actions()])
       .then(([m, c, a]) => {
+        if (!live) return;
         setMeta(m);
         setConditions(c);
         setThresholds((t) => (Object.keys(t).length ? t : Object.fromEntries(c.map((x) => [x.id, { value: x.threshold.value, window: x.window?.value ?? null }]))));
         setActions(a);
       })
-      .catch(setError);
+      .catch(error => { if (live) setError(error); });
+    return () => { live = false; };
   }, [attempt]);
   const retry = useCallback(() => setAttempt((n) => n + 1), []);
 

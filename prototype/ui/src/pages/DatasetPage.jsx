@@ -1,12 +1,14 @@
-import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, lazy, useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../data/api.js";
 import { useResource } from "../state.jsx";
 import { num } from "../lib/format.js";
-import { ChartCard } from "../components/Chart.jsx";
+import { NearViewport } from "../components/LoadBoundary.jsx";
 import { Empty, ErrorBox, Loading, SectionHead } from "../components/ui.jsx";
-import { DynamicChart } from "../components/DynamicChart.jsx";
 import { FilterBar, FilterProvider } from "../components/Filters.jsx";
 import { ProfileTable } from "../components/ProfileTable.jsx";
+
+const DynamicChart = lazy(() => import("../components/DynamicChart.jsx").then(m => ({ default: m.DynamicChart })));
+const ChartCard = lazy(() => import("../components/Chart.jsx").then(m => ({ default: m.ChartCard })));
 
 // Clean mode: the four dataset charts as live presets of /api/explore (Raw keeps the raw labels on purpose).
 const CLEAN_PRESETS = [
@@ -227,15 +229,18 @@ export default function DatasetPage({ params }) {
   const [source, setSource] = useState(params?.source === "clean" ? "clean" : "raw");
   const [table, setTable] = useState(params?.table ?? "orders");
   const [filter, setFilter] = useState(null);
-  const tables = useResource(`ds-tables-${source}`, () => api.dsTables(source), [source]);
-  const profile = useResource(`ds-profile-${source}-${table}`, () => api.dsProfile(source, table), [source, table]);
-  const charts = useResource(`ds-charts-${source}`, () => api.dsCharts(source), [source]);
+  const tables = useResource(`ds-tables-${source}`, () => api.dsTables(source));
+  const profile = useResource(`ds-profile-${source}-${table}`, () => api.dsProfile(source, table));
+  const charts = useResource("ds-charts-raw", () => api.dsCharts("raw"), source === "raw");
   // Raw mode compares distinct counts with the clean profile to flag values written several ways.
-  const cleanProfile = useResource(`ds-profile-clean-${table}`, () => api.dsProfile("clean", table), [table]);
+  const cleanProfile = useResource(`ds-profile-clean-${table}`, () => api.dsProfile("clean", table));
   const cleanDistinct = Object.fromEntries((cleanProfile.data ?? []).map((c) => [c.column, c.distinct]));
   const rowsRef = useRef(null);
 
-  useEffect(() => { setFilter(null); }, [table]);
+  const selectTable = (name) => {
+    if (name !== table) setFilter(null);
+    setTable(name);
+  };
   const filterTo = (col, val) => {
     setFilter({ col, val });
     document.getElementById("ds-rows")?.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -261,7 +266,7 @@ export default function DatasetPage({ params }) {
       {tables.error && <ErrorBox error={tables.error} onRetry={tables.reload} />}
       {!tdata ? <Loading what="Loading the files" /> : (
         <>
-          <TableCards tables={tdata.tables} active={table} onPick={setTable} />
+          <TableCards tables={tdata.tables} active={table} onPick={selectTable} />
           <JoinDiagram tables={tdata.tables} joins={tdata.joins ?? []} />
         </>
       )}
@@ -272,7 +277,7 @@ export default function DatasetPage({ params }) {
           Live chart on the cleaned orders, whichever mode is selected above. Change the measure, the grouping or the split; click a bar to filter.
         </SectionHead>
         <FilterBar note={source === "clean" ? "Filters apply to this chart and to the clean charts further down." : "Filters apply to this chart. The raw charts further down show the file as received."} />
-        <DynamicChart height={280} />
+        <NearViewport height={280}><DynamicChart height={280} /></NearViewport>
       </section>
 
       <section className="block">
@@ -281,7 +286,7 @@ export default function DatasetPage({ params }) {
         </SectionHead>
         {profile.error && <ErrorBox error={profile.error} onRetry={profile.reload} />}
         {!profile.data ? <Loading what="Profiling columns" /> : (
-          <ProfileTable rows={profile.data} tmeta={tmeta} source={source} aboveOne={table === "orders" ? aboveOne : 0} cleanDistinct={cleanProfile.data ? cleanDistinct : null} onFilter={filterTo} />
+          <ProfileTable rows={profile.data} tmeta={tmeta} source={source} aboveOne={source === "raw" && table === "orders" ? aboveOne : 0} cleanDistinct={cleanProfile.data ? cleanDistinct : null} onFilter={filterTo} />
         )}
       </section>
 
@@ -289,7 +294,7 @@ export default function DatasetPage({ params }) {
         <SectionHead title={`${table} rows, values as they are`}>
           {source === "raw" ? "Exactly what the file holds: mixed spellings, slash dates and percent discounts included." : "The clean table. The fixes column says what changed on each row."}
         </SectionHead>
-        <RowsTable source={source} table={table} filter={filter} setFilter={setFilter} />
+        <RowsTable key={`${source}-${table}`} source={source} table={table} filter={filter} setFilter={setFilter} />
       </section>
 
       <section className="block">
@@ -300,11 +305,15 @@ export default function DatasetPage({ params }) {
           <>
             {charts.error && <ErrorBox error={charts.error} onRetry={charts.reload} />}
             {!charts.data ? <Loading what="Loading charts" /> : (
-              <div className="grid-2">{chartList.map((c) => <ChartCard key={c.id} chart={c} height={220} />)}</div>
+              <div className="grid-2">{chartList.map((c) => (
+                <NearViewport key={c.id} height={220}><ChartCard chart={c} height={220} /></NearViewport>
+              ))}</div>
             )}
           </>
         ) : (
-          <div className="grid-2">{CLEAN_PRESETS.map((p) => <DynamicChart key={p.title} preset={p} height={220} />)}</div>
+          <div className="grid-2">{CLEAN_PRESETS.map((p) => (
+            <NearViewport key={p.title} height={220}><DynamicChart preset={p} height={220} /></NearViewport>
+          ))}</div>
         )}
       </section>
       </FilterProvider>

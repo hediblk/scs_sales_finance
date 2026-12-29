@@ -1,21 +1,25 @@
+import { lazy } from "react";
 import { AppProvider, useApp } from "./state.jsx";
 import { PAGES } from "./nav.js";
 import { Sidebar, Topbar } from "./components/Shell.jsx";
-import { EntityDrawer } from "./components/EntityDrawer.jsx";
+import { LoadBoundary } from "./components/LoadBoundary.jsx";
 import { ErrorBox, Loading } from "./components/ui.jsx";
-import GapPage from "./pages/GapPage.jsx";
-import QueuePage from "./pages/QueuePage.jsx";
-import AskPage from "./pages/AskPage.jsx";
 import DatasetPage from "./pages/DatasetPage.jsx";
-import CleaningPage from "./pages/CleaningPage.jsx";
-import WhatIfPage from "./pages/WhatIfPage.jsx";
-import AccountsPage from "./pages/AccountsPage.jsx";
-import LogPage from "./pages/LogPage.jsx";
 
-const PAGE_COMPONENTS = { dataset: DatasetPage, cleaning: CleaningPage, gap: GapPage, queue: QueuePage, whatif: WhatIfPage, accounts: AccountsPage, ask: AskPage, log: LogPage };
+const EntityDrawer = lazy(() => import("./components/EntityDrawer.jsx").then(m => ({ default: m.EntityDrawer })));
+const PAGE_COMPONENTS = {
+  dataset: DatasetPage,
+  cleaning: lazy(() => import("./pages/CleaningPage.jsx")),
+  gap: lazy(() => import("./pages/GapPage.jsx")),
+  queue: lazy(() => import("./pages/QueuePage.jsx")),
+  whatif: lazy(() => import("./pages/WhatIfPage.jsx")),
+  accounts: lazy(() => import("./pages/AccountsPage.jsx")),
+  ask: lazy(() => import("./pages/AskPage.jsx")),
+  log: lazy(() => import("./pages/LogPage.jsx")),
+};
 
 function Shell() {
-  const { meta, labels, error, retry, route, go } = useApp();
+  const { meta, labels, error, retry, route, go, entityId } = useApp();
   const page = PAGES.find((p) => p.key === route.key) ?? PAGES[0];
   const Page = PAGE_COMPONENTS[page.page];
 
@@ -26,10 +30,19 @@ function Shell() {
         <Topbar page={page} labels={labels} />
         <div className="content">
           {error && <ErrorBox error={error} onRetry={retry} />}
-          {!meta && !error ? <Loading what="Loading the data" /> : Page ? <Page key={page.key} params={route.params} /> : null}
+          {!meta && !error && <Loading what="Loading the data" />}
+          {meta && Page && (
+            <LoadBoundary key={page.key} label={`Loading ${page.label}`}>
+              <Page params={route.params} />
+            </LoadBoundary>
+          )}
         </div>
       </main>
-      <EntityDrawer />
+      {entityId && (
+        <LoadBoundary key={entityId} label="Loading details">
+          <EntityDrawer />
+        </LoadBoundary>
+      )}
     </div>
   );
 }

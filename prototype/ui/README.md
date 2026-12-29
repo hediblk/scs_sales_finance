@@ -2,7 +2,9 @@
 
 ```bash
 cd ui
-npm install
+npm ci
+npm test
+npm run build
 npm run dev
 ```
 
@@ -10,7 +12,11 @@ Opens on http://localhost:5173. The FastAPI back end must run on port 8000 (see 
 
 `VITE_API_BASE` in `ui/.env.local` points elsewhere if needed (`http://host:8000`). Every screen reads data through `src/data/api.js` only.
 
-## Wiring: every control and the endpoint behind it
+Other pages and the detail drawer load on demand. Dataset charts load as you scroll toward them. If an old tab loses a page file during an update, Retry reloads the current URL. Save any unsent edits first.
+
+Use `useResource` only for read-only data that stays fixed for the session. Include every input in the key. Matching keys share a request, result and retry. Activity and mutable alerts stay outside this cache.
+
+## Controls and endpoints
 
 | Page | Control | Endpoint (or client-side job) |
 |---|---|---|
@@ -20,7 +26,7 @@ Opens on http://localhost:5173. The FastAPI back end must run on port 8000 (see 
 | Dataset | Raw / Clean switch, table cards | `GET /api/{raw\|clean}/tables` |
 | Dataset | Column profile cards | `GET /api/{raw\|clean}/{table}/profile` |
 | Dataset | Click a top value, search, sort a column, Previous / Next | `GET /api/{raw\|clean}/{table}/rows?col&val&q&sort&desc&offset&limit` |
-| Dataset | Raw / clean charts, Table toggle | `GET /api/{raw\|clean}/charts` (toggle is client-side) |
+| Dataset | Raw charts, live clean presets | `GET /api/raw/charts`, `GET /api/explore` |
 | Dataset | Set-aside panel, Values | `GET /api/clean/set-aside` (Values is client-side) |
 | Dataset | Explore chart (Clean) | `GET /api/explore` |
 | The gap | KPI tiles, who is right, recommendation | `GET /api/overview` |

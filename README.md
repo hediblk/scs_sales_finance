@@ -4,7 +4,7 @@ Option B for the SCS hackathon: understand where sales growth fails to translate
 
 Start with the [executed EDA notebook](output/jupyter-notebook/chrome_and_oak_eda.ipynb) or download the [HTML companion](output/jupyter-notebook/chrome_and_oak_eda.html). The [selected scenario and shared challenge requirements](references/sales_finance_brief.txt) are included.
 
-The notebook contains 37 code cells and 115 figures across 15 sections. It covers data quality, sales trends, discounts, margins, returns, payment timing, credit exposure, customer activity, and sensitivity checks. The prototype is still to be built.
+The notebook contains 37 code cells and 115 figures across 15 sections. It covers data quality, sales trends, discounts, margins, returns, payment timing, credit exposure, customer activity, and sensitivity checks. The [prototype](#prototype) turns these findings into an interactive dashboard and review queue.
 
 ## Findings worth building on
 
@@ -14,7 +14,7 @@ The notebook contains 37 code cells and 115 figures across 15 sections. It cover
 
 Figures are descriptive under the notebook's assumptions. Missing costs remain unknown; gross profit excludes overhead. Currency is unconfirmed, so amounts use CU. Patterns do not establish causality or rep misconduct.
 
-## Suggested four-hour scope
+## Original four-hour brief
 
 Build one margin-review screen using the existing cleaning and aggregation logic. Show two charts: comparable revenue versus gross-profit growth, and regional margins with product drill-down.
 
@@ -22,7 +22,7 @@ Detect two conditions: (1) a known-cost order has negative gross profit; (2) a r
 
 Person 1 handles data preparation, calculations, and detections; person 2 handles the screen, review queue, and demo. Spend the first 30 minutes agreeing on definitions, the next two hours building, the next hour integrating and checking, and the final 30 minutes rehearsing.
 
-The brief requires at least two insights, two visualizations, two detected business conditions, and one automated action in a working visual prototype. At least one detection must be explainable team-written logic. Major implementation work belongs during the competition; this repository currently supplies the exploration and source data.
+The brief requires at least two insights, two visualizations, two detected business conditions, and one automated action in a working visual prototype. At least one detection must be explainable team-written logic.
 
 ## Data
 
@@ -84,6 +84,10 @@ npm run dev
 ```
 
 Claude (Anthropic API) writes the email drafts, the advisory notes and Ask's queries and answers. When starting by hand, create the key file first: copy `prototype/.env.example` to `prototype/.env` and paste the key (`.env` is gitignored: never commit it). Every flag, number and chart comes from the rules in `prototype/api`, never from the model.
+
+### Offline checks
+
+From `prototype/ui`, run `npm ci`, `npm test` and `npm run build`. From `prototype/`, run `python -m api.check` with the API dependencies installed to recalculate the headline figures. A `MOVED` result stays within the documented tolerance. A `FAIL` stops CI. Neither check requires an API key.
 
 ### Deploy on Render
 
